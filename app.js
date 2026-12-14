@@ -242,19 +242,36 @@ async function home() {
 }
 
 async function pickPerson(version) {
-  const persons = (await DB.all('persons')).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
-  document.body.classList.toggle('friendly', version === 'friendly');
-  app.innerHTML = `<div class="wrap"><div class="top"><h1>請選你的名字</h1><button class="plain" id="back">返回</button></div>
-    ${persons.length ? `<div class="grid">${persons.map(p => `<button class="person" data-id="${esc(p.id)}">${p.photo ? `<img src="${p.photo}" alt="">` : `<div class="ph">${esc(p.name.slice(0, 1))}</div>`}${esc(p.name)}</button>`).join('')}</div>` : '<div class="card">還沒有受測者。請工作人員到後台新增。</div>'}</div>`;
+  const fr = version === 'friendly';
+  document.body.classList.toggle('friendly', fr);
+  const recent = fr ? (await DB.all('persons')).filter(p => p.version === 'friendly').sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0)).slice(0, 12) : [];
+  app.innerHTML = `<div class="wrap"><div class="top"><h1>${fr ? '友善版' : '一般版'}</h1><button class="plain" id="back">返回</button></div>
+    ${fr ? `<div class="card"><label style="font-size:22px;font-weight:700">姓名<input id="nm" autocomplete="off" style="font-size:28px;margin-top:6px"></label>
+      ${recent.length ? `<p class="mute" style="margin:10px 0 0">之前測過（點一下帶入）</p><div class="chips">${recent.map(p => `<button class="ghost" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join('')}</div>` : ''}</div>` : ''}
+    <div class="card"><label style="font-size:22px;font-weight:700">年齡<input id="age" class="agebox" type="number" inputmode="numeric" min="10" max="99" placeholder="例如 35" style="margin-top:6px"></label></div>
+    <p id="err" style="color:var(--poor);font-size:19px;min-height:28px"></p>
+    <div class="row"><button class="big" id="go">開始檢測</button></div></div>`;
   $('#back').onclick = home;
-  app.querySelectorAll('.person').forEach(b => b.onclick = () => startSession(persons.find(p => p.id === b.dataset.id), version));
+  app.querySelectorAll('input').forEach(i => i.oninput = () => { $('#err').textContent = ''; });
+  app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { const p = recent.find(x => x.id === b.dataset.id); $('#nm').value = p.name; if (p.age) $('#age').value = p.age; });
+  $('#go').onclick = async () => {
+    const age = Number($('#age').value);
+    const name = fr ? $('#nm').value.trim() : '';
+    if (fr && !name) return $('#err').textContent = '請輸入姓名';
+    if (!Number.isInteger(age) || age < 10 || age > 99) return $('#err').textContent = '請輸入正確年齡（10～99）';
+    let person;
+    if (fr) {
+      person = (await DB.all('persons')).find(p => p.version === 'friendly' && p.name === name) || { id: uid(), name, version: 'friendly', photo: null };
+      person.age = age; person.lastAt = Date.now(); await DB.put('persons', person);
+    } else person = { id: 'g-' + uid(), name: '一般受測者', version: 'general', age };
+    startSession(person, version, age);
+  };
 }
-
-async function startSession(person, version) {
+async function startSession(person, version, age) {
   const site = await currentSite();
   if (!site) { toast('請先到後台完成場地校正'); return home(); }
   try { navigator.wakeLockSentinel = await navigator.wakeLock?.request('screen'); } catch { }
-  const sess = { id: uid(), personId: person.id, personName: person.name, version, siteId: site.id, siteName: site.name, startedAt: Date.now(), practice: false, items: {}, cfg: { ...CFG } };
+  const sess = { id: uid(), personId: person.id, personName: person.name, age, version, siteId: site.id, siteName: site.name, startedAt: Date.now(), practice: false, items: {}, cfg: { ...CFG } };
   await DB.put('sessions', sess);
   S = { sess, person, site, version, idx: 0 };
   next();
@@ -575,11 +592,11 @@ async function finish() {
 async function review(personId = null) {
   Stage.hide(); document.body.classList.remove('friendly');
   const all = (await DB.all('sessions')).sort((a, b) => b.startedAt - a.startedAt);
-  const persons = [...new Map(all.map(s => [s.personId, s.personName])).entries()];
+  const persons = [...new Map(all.map(s => [s.personId, s.personName + (s.age ? `（${s.age}歲）` : '')])).entries()];
   const list = personId ? all.filter(s => s.personId === personId) : all;
   app.innerHTML = `<div class="wrap"><div class="top"><h1>檢測結果</h1><button class="plain" id="back">回首頁</button></div>
     <select id="pf"><option value="">全部受測者</option>${persons.map(([id, n]) => `<option value="${esc(id)}" ${id === personId ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-    ${list.length ? list.map(s => { const done = Object.values(s.items).filter(i => i.status === 'done').length; return `<button class="card" style="width:100%;text-align:left;background:#fff;color:var(--ink);font-weight:400" data-id="${esc(s.id)}"><b style="font-size:19px">${esc(s.personName)}</b>　${s.version === 'friendly' ? '友善版' : '一般版'}${s.practice ? '　<span class="lv lvx">練習</span>' : ''}<br><span class="mute">${fmtDate(s.startedAt)}・完成 ${done} 項・${s.reviewed ? '就服員已確認' : '待確認'}</span></button>`; }).join('') : '<div class="card mute">尚無資料</div>'}</div>`;
+    ${list.length ? list.map(s => { const done = Object.values(s.items).filter(i => i.status === 'done').length; return `<button class="card" style="width:100%;text-align:left;background:#fff;color:var(--ink);font-weight:400" data-id="${esc(s.id)}"><b style="font-size:19px">${esc(s.personName)}${s.age ? `（${s.age}歲）` : ''}</b>　${s.version === 'friendly' ? '友善版' : '一般版'}${s.practice ? '　<span class="lv lvx">練習</span>' : ''}<br><span class="mute">${fmtDate(s.startedAt)}・完成 ${done} 項・${s.reviewed ? '就服員已確認' : '待確認'}</span></button>`; }).join('') : '<div class="card mute">尚無資料</div>'}</div>`;
   $('#back').onclick = home;
   $('#pf').onchange = e => review(e.target.value || null);
   app.querySelectorAll('[data-id]').forEach(b => b.onclick = () => sessionView(b.dataset.id));
@@ -588,7 +605,7 @@ async function review(personId = null) {
 async function sessionView(sid) {
   const s = await DB.get('sessions', sid); if (!s) return review();
   const ids = TEST_IDS.concat(['attA']).filter(id => s.items[id]);
-  app.innerHTML = `<div class="wrap"><div class="top"><h1>${esc(s.personName)}</h1><button class="plain" id="back">返回列表</button></div>
+  app.innerHTML = `<div class="wrap"><div class="top"><h1>${esc(s.personName)}${s.age ? `（${s.age}歲）` : ''}</h1><button class="plain" id="back">返回列表</button></div>
     <div class="mute">${fmtDate(s.startedAt)}・${s.version === 'friendly' ? '友善版' : '一般版'}・場地 ${esc(s.siteName)}${s.practice ? '・練習' : ''}</div>
     <div class="card"><b>測前</b>：痠痛 ${esc(s.pre?.pain?.join('、') || '無')}；精神 ${esc(s.pre?.mood || '—')}　<b>測後疲勞</b>：${s.post?.fatigue ?? '—'} / 10</div>
     <div class="card"><h3 style="margin-top:0">總覽</h3><table>${ids.map(id => { const it = s.items[id]; const nm = id === 'attA' ? '作業中專注' : TESTS[id].name; const lv = it.staffLevel ?? it.aiLevel; return `<tr><td><a href="#" data-go="${id}">${esc(nm)}</a></td><td>${it.status === 'done' ? LV(lv) + (it.staffLevel != null && it.staffLevel !== it.aiLevel ? ' <span class="mute">(已修改)</span>' : '') : `<span class="lv lvx">${esc(it.reason || '跳過')}</span>`}</td></tr>`; }).join('')}</table></div>
@@ -656,7 +673,7 @@ function coverSvg(c) {
 }
 
 async function exportReport(s) {
-  const lines = [`竹夢園 產能初評報告`, `受測者：${s.personName}`, `日期：${fmtDate(s.startedAt)}`, `版本：${s.version === 'friendly' ? '友善版' : '一般版'}　場地：${s.siteName}${s.practice ? '（練習）' : ''}`,
+  const lines = [`竹夢園 產能初評報告`, `受測者：${s.personName}`, `年齡：${s.age ?? '—'}`, `日期：${fmtDate(s.startedAt)}`, `版本：${s.version === 'friendly' ? '友善版' : '一般版'}　場地：${s.siteName}${s.practice ? '（練習）' : ''}`,
     `測前痠痛：${s.pre?.pain?.join('、') || '無'}；精神：${s.pre?.mood || '—'}；測後疲勞：${s.post?.fatigue ?? '—'}/10`, ''];
   for (const id of TEST_IDS.concat(['attA'])) {
     const it = s.items[id]; if (!it) continue;
@@ -687,7 +704,7 @@ async function admin() {
   let est = ''; try { const e = await navigator.storage.estimate(); est = `已用 ${(e.usage / 1e9).toFixed(2)} GB／可用約 ${(e.quota / 1e9).toFixed(1)} GB`; } catch { }
   const model = await DB.get('blobs', 'model:pose_lite');
   app.innerHTML = `<div class="wrap"><div class="top"><h1>後台</h1><button class="plain" id="back">回首頁</button></div>
-    <div class="card"><h2 style="margin-top:0">受測者（${persons.length} 人）</h2><div class="row"><button id="pAdd">新增受測者</button><button class="ghost" id="pList">管理名單</button></div></div>
+    <div class="card"><h2 style="margin-top:0">友善版受測者（${persons.length} 人）</h2><p class="mute">檢測時輸入姓名會自動建立，這裡可補照片或修改。</p><div class="row"><button id="pAdd">新增受測者</button><button class="ghost" id="pList">管理名單</button></div></div>
     <div class="card"><h2 style="margin-top:0">場地</h2><p>目前：${site ? esc(site.name) + `（${site.zone ? `${site.zone.wCm}×${site.zone.hCm} 公分` : '未設地面範圍'}，色標 ${Object.keys(site.colors || {}).length}/5）` : '未設定'}</p>
       ${sites.length > 1 ? `<select id="siteSel">${sites.map(x => `<option value="${esc(x.id)}" ${x.id === site?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
       <div class="row" style="margin-top:8px"><button id="cal">${site ? '重新校正此場地' : '新增場地並校正'}</button>${site ? '<button class="ghost" id="calNew">新增其他場地</button>' : ''}</div></div>
