@@ -31,9 +31,11 @@ h1{font-size:30px;line-height:1.15;margin:0 0 6px}h2{font-size:22px;margin:18px 
 table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}td:last-child{text-align:right;font-weight:600}
 .person{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:12px;text-align:center;color:var(--ink);font-weight:600}
 .person img,.person .ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--accent2);display:grid;place-items:center;font-size:44px;color:var(--accent);margin-bottom:8px}
-.ver{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.ver button{min-height:130px;font-size:26px;display:flex;flex-direction:column;justify-content:center;gap:6px}
-.ver small{font-size:15px;font-weight:400;opacity:.9}
+.ver{display:grid;grid-template-columns:1fr;gap:16px}
+.ver button{min-height:clamp(150px,27vh,260px);font-size:38px;display:flex;flex-direction:column;justify-content:center;gap:8px;border-radius:20px}
+.ver small{font-size:18px;font-weight:400;opacity:.92}
+.agebox{font-size:48px;text-align:center;font-weight:700;padding:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chips button{min-height:44px;padding:8px 14px;font-weight:600}
 .steps{counter-reset:s;padding:0;list-style:none;margin:8px 0}.steps li{counter-increment:s;padding:8px 0 8px 40px;position:relative;border-bottom:1px solid var(--line)}
 .steps li::before{content:counter(s);position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
 video.demo{width:100%;border-radius:var(--r);background:#000;max-height:46vh}
