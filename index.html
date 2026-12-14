@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b5d4f">
+<title>竹夢園 產能初評</title>
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--ink:#16201d;--mute:#5d6b66;--line:#dde3e0;--accent:#0b5d4f;--accent2:#e8f2ef;--good:#1f8a4c;--mid:#c98a06;--poor:#c4462f;--r:14px}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;border:0;border-radius:var(--r);padding:14px 18px;min-height:48px;background:var(--accent);color:#fff;font-weight:600;cursor:pointer}
+button.ghost{background:var(--accent2);color:var(--accent)}
+button.plain{background:transparent;color:var(--accent);padding:10px 12px}
+button.danger{background:#fbe9e5;color:var(--poor)}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7cc4b4;outline-offset:2px}
+input,select,textarea{font:inherit;font-size:17px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+h1{font-size:30px;line-height:1.15;margin:0 0 6px}h2{font-size:22px;margin:18px 0 10px}h3{font-size:18px;margin:12px 0 6px}
+.wrap{max-width:860px;margin:0 auto;padding:18px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.mute{color:var(--mute);font-size:15px}
+.big{font-size:22px;padding:22px;min-height:76px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.lv{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:700;font-size:15px;color:#fff}
+.lv0{background:var(--good)}.lv1{background:var(--mid)}.lv2{background:var(--poor)}.lvx{background:#98a39f}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}td:last-child{text-align:right;font-weight:600}
+.person{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:12px;text-align:center;color:var(--ink);font-weight:600}
+.person img,.person .ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--accent2);display:grid;place-items:center;font-size:44px;color:var(--accent);margin-bottom:8px}
+.ver{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ver button{min-height:130px;font-size:26px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.ver small{font-size:15px;font-weight:400;opacity:.9}
+.steps{counter-reset:s;padding:0;list-style:none;margin:8px 0}.steps li{counter-increment:s;padding:8px 0 8px 40px;position:relative;border-bottom:1px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+video.demo{width:100%;border-radius:var(--r);background:#000;max-height:46vh}
+.events button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);border-bottom:1px solid var(--line);border-radius:0;padding:8px 2px;min-height:40px;font-weight:400}
+.events .warn{color:var(--poor)}
+.modal{position:fixed;inset:0;background:rgba(10,20,18,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.modal .card{width:min(420px,100%)}
+.pin{font-size:30px;letter-spacing:10px;text-align:center}
+/* 鏡頭舞台 */
+#stage{position:fixed;inset:0;background:#0d1412;z-index:20;display:none;flex-direction:column}
+#stage.on{display:flex}
+#hudTop{color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px}
+#hudTop b{font-size:20px}
+#view{flex:1;display:grid;place-items:center;overflow:hidden;position:relative}
+#frame{position:relative}
+#frame video,#frame canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+#frame.nomirror video,#frame.nomirror canvas{transform:none}
+#msg{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.62);color:#fff;padding:10px 18px;border-radius:999px;font-size:22px;font-weight:700;text-align:center;max-width:92%;z-index:3}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:140px;font-weight:800;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6);pointer-events:none;z-index:3}
+#hudBot{padding:10px 14px 14px;display:flex;gap:10px;flex-wrap:wrap}
+#hudBot button{flex:1 1 140px}
+#fps{font-size:13px;color:#9fb5ae}
+/* 友善版放大 */
+body.friendly{font-size:20px}
+body.friendly button{min-height:60px;font-size:21px}
+body.friendly #msg{font-size:30px}
+.stim{display:grid;place-items:center;height:60vh;background:#fff;border-radius:var(--r);border:2px solid var(--line);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.stim svg{width:min(62vw,52vh);height:auto}
+.faces{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.faces button{background:#fff;color:var(--ink);border:2px solid var(--line);min-height:110px;font-size:19px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.faces button.sel,.scale button.sel{border-color:var(--accent);background:var(--accent2)}
+.scale{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}
+.scale button{padding:0;min-height:64px;background:#fff;color:var(--ink);border:2px solid var(--line);font-size:20px}
+.body svg{width:min(320px,80vw);display:block;margin:auto}
+.body .rg{fill:#e8efec;stroke:#9fb5ae;stroke-width:2;cursor:pointer}
+.body .rg.on{fill:#f3a99a;stroke:var(--poor)}
+.stars{font-size:64px;color:#e8b10e;text-align:center;letter-spacing:6px}
+.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><h1>竹夢園 產能初評</h1><p class="mute">載入中…</p></div></div>
+<div id="stage">
+  <div id="hudTop"><b id="hudTitle"></b><span id="hudInfo"></span><span id="fps"></span></div>
+  <div id="view"><div id="frame"><video id="cam" playsinline muted autoplay></video><canvas id="ov"></canvas><div id="msg"></div><div id="count"></div></div></div>
+  <div id="hudBot"></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
