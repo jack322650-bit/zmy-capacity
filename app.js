@@ -1,4 +1,4 @@
-// 竹夢園 鏡頭智慧產能初評系統 — 主程式
+// 竹夢園 入場AI檢測系統 — 主程式
 import * as A from './analysis.js';
 
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
@@ -229,7 +229,7 @@ async function home() {
   try { navigator.wakeLockSentinel?.release?.(); } catch { }
   const site = await currentSite();
   app.innerHTML = `<div class="wrap">
-    <div class="top"><div><h1>竹夢園 產能初評</h1><div class="mute">場地：${site ? esc(site.name) : '尚未設定（請到後台做場地校正）'}</div></div>
+    <div class="top"><div><h1>竹夢園 入場AI檢測</h1><div class="mute">場地：${site ? esc(site.name) : '尚未設定（請到後台做場地校正）'}</div></div>
     <button class="ghost" id="toAdmin">後台</button></div>
     <h2>請選擇版本</h2>
     <div class="ver"><button id="vG">一般版<small>正常速度說明</small></button><button id="vF" style="background:#2f6f8f">友善版<small>慢速示範、語音一步一步</small></button></div>
@@ -673,7 +673,7 @@ function coverSvg(c) {
 }
 
 async function exportReport(s) {
-  const lines = [`竹夢園 產能初評報告`, `受測者：${s.personName}`, `年齡：${s.age ?? '—'}`, `日期：${fmtDate(s.startedAt)}`, `版本：${s.version === 'friendly' ? '友善版' : '一般版'}　場地：${s.siteName}${s.practice ? '（練習）' : ''}`,
+  const lines = [`竹夢園 入場AI檢測報告`, `受測者：${s.personName}`, `年齡：${s.age ?? '—'}`, `日期：${fmtDate(s.startedAt)}`, `版本：${s.version === 'friendly' ? '友善版' : '一般版'}　場地：${s.siteName}${s.practice ? '（練習）' : ''}`,
     `測前痠痛：${s.pre?.pain?.join('、') || '無'}；精神：${s.pre?.mood || '—'}；測後疲勞：${s.post?.fatigue ?? '—'}/10`, ''];
   for (const id of TEST_IDS.concat(['attA'])) {
     const it = s.items[id]; if (!it) continue;
@@ -685,13 +685,13 @@ async function exportReport(s) {
   }
   if (s.staffNote) lines.push('', `就服員總評：${s.staffNote}`);
   const text = lines.join('\n');
-  const file = new File([text], `${s.personName}_${fmtDate(s.startedAt).slice(0, 10).replace(/\//g, '')}_產能初評.txt`, { type: 'text/plain' });
+  const file = new File([text], `${s.personName}_${fmtDate(s.startedAt).slice(0, 10).replace(/\//g, '')}_入場AI檢測.txt`, { type: 'text/plain' });
   const clips = [];
   for (const id of TEST_IDS) if (s.items[id]?.clip) { const b = await DB.get('blobs', `clip:${s.id}:${id}`); if (b) clips.push(new File([b], `${s.personName}_${TESTS[id].name}.${b.type.includes('webm') ? 'webm' : 'mp4'}`, { type: b.type })); }
   const pick = await choose('匯出', ['分享報告文字', '分享報告＋全部影片', '複製報告文字']);
   try {
-    if (pick === '分享報告文字') await navigator.share({ files: [file], title: '產能初評報告' });
-    else if (pick === '分享報告＋全部影片') await navigator.share({ files: [file, ...clips], title: '產能初評報告' });
+    if (pick === '分享報告文字') await navigator.share({ files: [file], title: '入場AI檢測報告' });
+    else if (pick === '分享報告＋全部影片') await navigator.share({ files: [file, ...clips], title: '入場AI檢測報告' });
     else if (pick === '複製報告文字') { await navigator.clipboard.writeText(text); toast('已複製'); }
   } catch (e) { if (e.name !== 'AbortError') { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); } }
 }
