@@ -73,8 +73,8 @@ export const DEFAULTS = {
   // v2 軌跡覆蓋
   broomWidthCm: 25,
   revisitSec: 0.8,
-  repeatGood: 0.4,
-  repeatPoor: 0.15,
+  repeatGood: 0.8,
+  repeatPoor: 0.5,
   coverGood: 0.9,
   coverPoor: 0.7,
   idleEndSec: 6,
