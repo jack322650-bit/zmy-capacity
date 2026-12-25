@@ -58,6 +58,10 @@ video.demo{width:100%;border-radius:var(--r);background:#000;max-height:46vh}
 #hudBot{padding:10px 14px 14px;display:flex;gap:10px;flex-wrap:wrap}
 #hudBot button{flex:1 1 140px}
 #fps{font-size:13px;color:#9fb5ae}
+#map{position:absolute;inset:0;width:100%;height:100%;display:none;z-index:2}
+#big{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:min(24vw,150px);font-weight:800;line-height:1.1;text-align:center;z-index:2;padding:12px}
+#big small{font-size:clamp(20px,5vw,30px);font-weight:600;color:#cfe8df;margin-top:12px}
+#stage.hidefeed #frame{visibility:hidden}
 /* 友善版放大 */
 body.friendly{font-size:20px}
 body.friendly button{min-height:60px;font-size:21px}
@@ -81,7 +85,7 @@ body.friendly #msg{font-size:30px}
 <div id="app"><div class="wrap"><h1>竹夢園 入場AI檢測</h1><p class="mute">載入中…</p></div></div>
 <div id="stage">
   <div id="hudTop"><b id="hudTitle"></b><span id="hudInfo"></span><span id="fps"></span></div>
-  <div id="view"><div id="frame"><video id="cam" playsinline muted autoplay></video><canvas id="ov"></canvas><div id="msg"></div><div id="count"></div></div></div>
+  <div id="view"><div id="frame"><video id="cam" playsinline muted autoplay></video><canvas id="ov"></canvas><div id="msg"></div><div id="count"></div></div><canvas id="map"></canvas><div id="big"></div></div>
   <div id="hudBot"></div>
 </div>
 <script type="module" src="app.js"></script>
