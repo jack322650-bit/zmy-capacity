@@ -70,6 +70,15 @@ export const DEFAULTS = {
   attBPoor: 0.3,
   attAResumeGood: 5,
   attAResumePoor: 15,
+  // v2 軌跡覆蓋
+  broomWidthCm: 25,
+  revisitSec: 0.8,
+  repeatGood: 0.4,
+  repeatPoor: 0.15,
+  coverGood: 0.9,
+  coverPoor: 0.7,
+  idleEndSec: 6,
+  coachGapSec: 5,
 };
 
 // ---------- 基礎數學 ----------
@@ -496,7 +505,7 @@ export function analyzeSweepPose(frames, W, H, dustTrack, cfg = DEFAULTS) {
   return {
     level, notes, events,
     metrics: { '畚箕偵測率(%)': pct(seenR), '畚箕貼地(%)': pct(nearR), '拿畚箕的手': leftHand + rightHand ? (leftHand >= rightHand ? '左手' : '右手') : '未偵測', '軀幹前傾平均(度)': r1(mean(trunk)), '軀幹前傾最大(度)': r1(Math.max(...trunk.filter(Number.isFinite), 0)), '過度彎腰(%)': pct(overFlex) },
-    raw: {}
+    raw: { nearR, seenR }
   };
 }
 export function nearestTrack(track, t, tol = 0.2) {
@@ -568,19 +577,20 @@ export function analyzeWash(frames, W, H, topTrack, botTrack, cfg = DEFAULTS) {
     const t0 = s.pts[0].t, depth = (s.pts[s.pts.length - 1].v - s.pts[0].v) / pxPerCm;
     let vmax = 0; for (let i = 1; i < s.pts.length; i++) { const dt = s.pts[i].t - s.pts[i - 1].t; if (dt > 0) vmax = Math.max(vmax, (s.pts[i].v - s.pts[i - 1].v) / pxPerCm / dt); }
     const angBefore = median(series.filter(q => q.t >= t0 - 0.3 && q.t <= t0 + 0.05).map(q => q.ang));
+    const angDuring = median(series.filter(q => q.t >= t0 && q.t <= s.pts[s.pts.length - 1].t).map(q => q.ang));
     const vertical = angBefore <= cfg.washVerticalDeg;
     const speed = vmax > cfg.washFastCmS ? '過快' : vmax < cfg.washSlowCmS ? '過慢' : '適中';
     events.push({ t: t0, type: vertical ? 'info' : 'warn', label: `下壓：${vertical ? '已直立' : `未直立（${r1(angBefore)}°）`}，速度${speed}` });
-    return { t0, depth, vmax, angBefore, vertical, speed };
+    return { t0, depth, vmax, angBefore, angDuring, vertical, speed };
   });
   const vr = presses.length ? presses.filter(p => p.vertical).length / presses.length : NaN;
   const fast = presses.filter(p => p.speed === '過快').length;
-  if (vr < 0.8) notes.push('拖把未直立就下壓');
+  if (vr < 0.8) notes.push('拖把未與水桶垂直就下壓，容易造成脫水籃與拖把桿損壞');
   if (fast) notes.push(`有 ${fast} 次下壓過快、過猛`);
   const level = presses.length === 0 ? 2 : levelFrom(vr >= 0.8 && fast === 0, vr < 0.5);
   return {
     level, notes, events,
-    metrics: { '下壓次數': presses.length, '先直立再下壓(%)': pct(vr), '平均下壓深度(公分)': r1(mean(presses.map(p => p.depth))), '平均最快速度(公分/秒)': r1(mean(presses.map(p => p.vmax))), '過快次數': fast, '過慢次數': presses.filter(p => p.speed === '過慢').length },
+    metrics: { '下壓次數': presses.length, '與水桶垂直下壓(%)': pct(vr), '下壓前平均傾斜(度)': r1(mean(presses.map(p => p.angBefore))), '下壓過程平均傾斜(度)': r1(mean(presses.map(p => p.angDuring))), '平均下壓深度(公分)': r1(mean(presses.map(p => p.depth))), '平均最快速度(公分/秒)': r1(mean(presses.map(p => p.vmax))), '過快次數': fast, '過慢次數': presses.filter(p => p.speed === '過慢').length },
     raw: { presses }
   };
 }
@@ -610,7 +620,7 @@ export function analyzeMopHands(frames, W, H, topTrack, headTrack, cfg = DEFAULT
   return {
     level, notes, events,
     metrics: { '色標偵測率(%)': pct(seenR), '雙手握柄(%)': pct(twoR), '推拉次數': st.length, '軀幹前傾平均(度)': r1(mean(trunk)), '過度彎腰(%)': pct(overFlex) },
-    raw: {}
+    raw: { twoR, seenR }
   };
 }
 
@@ -715,4 +725,77 @@ export function analyzeAttA(frames, W, H, tInt, cfg = DEFAULTS) {
   } else notes.push('干擾前未在作業，無法判斷');
   const level = !resumed ? 2 : levelFrom(resume <= cfg.attAResumeGood, resume > cfg.attAResumePoor);
   return { level, notes, events, metrics: { '回到工作(秒)': resumed ? r1(resume) : '未回到', '停頓超過5秒(次)': idle, '頭轉離作業(秒)': r1(headAway) }, raw: { resume, resumed } };
+}
+
+// ================= v2：軌跡覆蓋與重複率 =================
+// 以工具寬度（掃把頭／好神拖拖把）在地面畫出的軌跡，計算每一格被經過幾次。
+// 同一格在 revisitSec 秒內連續被經過只算一次（避免停在原地被重複計算）。
+export class PassMap {
+  constructor(wCm, hCm, widthCm, revisitSec = 0.8, cell = 5) {
+    this.wCm = wCm; this.hCm = hCm; this.cell = cell; this.rad = widthCm / 2; this.revisit = revisitSec;
+    this.gw = Math.ceil(wCm / cell); this.gh = Math.ceil(hCm / cell);
+    this.counts = new Uint16Array(this.gw * this.gh); this.last = new Float64Array(this.gw * this.gh).fill(-1e9);
+    this.prev = null; this.length = 0;
+  }
+  stamp(x, y, t) {
+    const c = this.cell, r = this.rad;
+    for (let j = Math.max(0, Math.floor((y - r) / c)); j <= Math.min(this.gh - 1, Math.floor((y + r) / c)); j++)
+      for (let i = Math.max(0, Math.floor((x - r) / c)); i <= Math.min(this.gw - 1, Math.floor((x + r) / c)); i++) {
+        if (Math.hypot((i + 0.5) * c - x, (j + 0.5) * c - y) > r) continue;
+        const k = j * this.gw + i;
+        if (t - this.last[k] > this.revisit) this.counts[k]++;
+        this.last[k] = t;
+      }
+  }
+  add(t, x, y) {
+    const p = this.prev;
+    if (p && t - p.t < 0.6) {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d > 80) { this.prev = { t, x, y }; return; } // 跳點：視為重新開始
+      const n = Math.max(1, Math.ceil(d / 2));
+      for (let k = 1; k <= n; k++) this.stamp(p.x + (x - p.x) * k / n, p.y + (y - p.y) * k / n, p.t + (t - p.t) * k / n);
+      this.length += d;
+    } else this.stamp(x, y, t);
+    this.prev = { t, x, y };
+  }
+  stats() {
+    const n = this.counts.length; let c1 = 0, c2 = 0, sum = 0;
+    for (const v of this.counts) { if (v >= 1) { c1++; sum += v; } if (v >= 2) c2++; }
+    return { coverage: c1 / n, repeat: c2 / n, meanPass: c1 ? sum / c1 : 0 };
+  }
+}
+export function contactPath(track, toFloor, zone, tol = 5) {
+  const out = []; let prev = null;
+  for (const q of track || []) {
+    if (!q.p) continue;
+    const p = applyH(toFloor, { x: q.p.x, y: q.p.y1 });
+    if (!Number.isFinite(p.x) || p.x < -tol || p.y < -tol || p.x > zone.wCm + tol || p.y > zone.hCm + tol) continue;
+    if (prev && q.t > prev.t && Math.hypot(p.x - prev.x, p.y - prev.y) / (q.t - prev.t) > 400) continue; // 速度不合理（偵測跳動）
+    prev = { t: q.t, x: p.x, y: p.y }; out.push(prev);
+  }
+  return out;
+}
+export function analyzeCoverage(path, zone, cfg = DEFAULTS, kind = 'sweep') {
+  const width = kind === 'mop' ? cfg.mopHeadCm : cfg.broomWidthCm;
+  const pm = new PassMap(zone.wCm, zone.hCm, width, cfg.revisitSec);
+  for (const p of path) pm.add(p.t, p.x, p.y);
+  const st = pm.stats();
+  const notes = [], events = [];
+  const holes = blobs(Array.from(pm.counts, v => v ? 0 : 255), pm.gw, pm.gh, 128, 4).length;
+  const dur = path.length ? path[path.length - 1].t - path[0].t : 0;
+  const word = kind === 'mop' ? '拖' : '掃';
+  if (path.length < 10) notes.push(`${kind === 'mop' ? '拖把頭' : '掃把頭'}軌跡不足，請就服員看影片確認`);
+  if (holes) notes.push(`有 ${holes} 塊漏${word}區`);
+  if (st.repeat < cfg.repeatPoor) notes.push(`重複${word}過的範圍偏少，清潔品質不足`);
+  let light = 0, rows = [];
+  if (kind === 'mop' && path.length >= 10) { const r = analyzeMopPath(path, zone, cfg); rows = r.raw.rows || []; light = rows.filter(x => x.lightning).length; if (light) notes.push(`${light} 排為閃電型拖法`); rows.forEach(x => { if (x.lightning) events.push({ t: x.t, type: 'warn', label: `第 ${x.n} 排閃電型` }); }); }
+  const level = path.length < 10 ? 2 : levelFrom(st.repeat >= cfg.repeatGood && st.coverage >= cfg.coverGood, st.repeat < cfg.repeatPoor || st.coverage < cfg.coverPoor);
+  const metrics = { [`重複${word}過範圍(%)`]: pct(st.repeat), '覆蓋率(%)': pct(st.coverage), '平均經過次數': r1(st.meanPass), [`漏${word}區塊`]: holes, '軌跡總長(公尺)': r1(pm.length / 100), '作業時間(秒)': r1(dur) };
+  if (kind === 'mop') metrics['閃電型排數'] = light;
+  return { level, notes, events, metrics, raw: { counts: Array.from(pm.counts), gw: pm.gw, gh: pm.gh, cell: pm.cell, ...st } };
+}
+export function toolAngle(top, bot, W, H) { // 拖把柄與垂直線夾角（度）
+  if (!top || !bot) return NaN;
+  const dx = (top.x - bot.x) * W, dy = (top.y - bot.y) * H;
+  return Math.abs(Math.atan2(dx, -dy) * 180 / Math.PI);
 }
