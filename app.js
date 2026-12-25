@@ -152,6 +152,7 @@ function drawOverlay(ctx, cw, ch, lm, opts = {}) {
   ctx.clearRect(0, 0, cw, ch);
   const z = opts.zone;
   if (z) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3 * devicePixelRatio; ctx.beginPath(); z.corners.forEach((p, i) => i ? ctx.lineTo(p.x * cw, p.y * ch) : ctx.moveTo(p.x * cw, p.y * ch)); ctx.closePath(); ctx.stroke(); }
+  if (opts.boxes) for (const b of opts.boxes) { ctx.strokeStyle = b.color || '#ffd23f'; ctx.lineWidth = 4 * devicePixelRatio; ctx.setLineDash([12 * devicePixelRatio, 8 * devicePixelRatio]); ctx.strokeRect(b.x0 * cw, b.y0 * ch, (b.x1 - b.x0) * cw, (b.y1 - b.y0) * ch); ctx.setLineDash([]); }
   if (opts.taps) { ctx.fillStyle = '#ffd23f'; opts.taps.forEach(p => { ctx.beginPath(); ctx.arc(p.x * cw, p.y * ch, 9 * devicePixelRatio, 0, 7); ctx.fill(); }); }
   if (lm) {
     ctx.strokeStyle = opts.ok === false ? '#ff6b57' : '#3ee0a8'; ctx.lineWidth = 4 * devicePixelRatio; ctx.lineCap = 'round';
@@ -164,7 +165,7 @@ function drawOverlay(ctx, cw, ch, lm, opts = {}) {
 
 // ================= 舞台（全螢幕鏡頭畫面） =================
 const Stage = {
-  show(title) { $('#stage').classList.add('on'); $('#hudTitle').textContent = title; $('#hudInfo').textContent = ''; $('#msg').textContent = ''; $('#msg').style.display = 'none'; $('#count').textContent = ''; $('#hudBot').innerHTML = ''; requestAnimationFrame(fitFrame); },
+  show(title) { $('#stage').classList.add('on'); $('#stage').classList.remove('hidefeed'); $('#map').style.display = 'none'; $('#big').style.display = 'none'; $('#hudTitle').textContent = title; $('#hudInfo').textContent = ''; $('#msg').textContent = ''; $('#msg').style.display = 'none'; $('#count').textContent = ''; $('#hudBot').innerHTML = ''; requestAnimationFrame(fitFrame); },
   hide() { $('#stage').classList.remove('on'); this.stopLoop(); },
   msg(t) { const m = $('#msg'); m.textContent = t || ''; m.style.display = t ? 'block' : 'none'; },
   info(t) { $('#hudInfo').textContent = t; },
@@ -199,8 +200,8 @@ class Rec {
 }
 
 // ================= 檢測項目定義 =================
-const MARK = { dustpan: '畚箕', broom: '掃把柄色標', mopTop: '拖把柄上方色標', mopBottom: '拖把柄下方色標', mopHead: '拖把頭' };
-const MCOLOR = { dustpan: '#7CFC00', broom: '#ff3bd4', mopTop: '#ff9f1c', mopBottom: '#4fc3ff', mopHead: '#ffffff' };
+const MARK = { dustpan: '畚箕', broom: '掃把頭色標', mopTop: '拖把柄上方色標', mopBottom: '拖把柄下方色標', mopHead: '拖把頭', bucket: '好神拖水桶' };
+const MCOLOR = { dustpan: '#7CFC00', broom: '#ff3bd4', mopTop: '#ff9f1c', mopBottom: '#4fc3ff', mopHead: '#ffffff', bucket: '#b388ff' };
 const TESTS = {
   attB: { name: '專注力小測驗', kind: 'screen', steps: ['畫面會一張一張出現垃圾圖片', '看到「寶特瓶」就馬上點畫面', '其他垃圾不要點'] },
   squat: { name: '蹲下起立 8 次', kind: 'cam', group: '體能', steps: ['站在腳印上，面向鏡頭', '雙手放鬆，完全蹲下到底', '再站直，算一次', '連續做 8 次'] },
@@ -208,12 +209,12 @@ const TESTS = {
   arms: { name: '手臂貼緊耳朵', kind: 'cam', group: '體能', steps: ['站在腳印上，面向鏡頭', '雙手往上舉高，手臂貼緊耳朵', '手肘伸直，維持不動', '聽到結束再放下'] },
   sweepPose: { name: '單手掃把＋畚箕姿勢', kind: 'cam', group: '掃地', markers: ['dustpan'], steps: ['一手拿掃把、一手拿畚箕', '畚箕貼地', '蹲低身體做掃進畚箕的動作'] },
   sweepTwo: { name: '雙手掃把動作', kind: 'cam', group: '掃地', markers: ['broom'], steps: ['雙手握住掃把', '朝同一個方向往前推掃', '收回時掃把稍微抬起'] },
-  debris: { name: '單手掃紙屑', kind: 'cam', group: '掃地', zone: true, markers: ['dustpan'], manualEnd: true, interrupt: true, steps: ['先掃牆邊和角落', '把紙屑往中間集中', '掃進畚箕', '掃完請離開檢測區'] },
-  wash: { name: '好神拖清洗脫水', kind: 'cam', group: '好神拖', markers: ['mopTop', 'mopBottom'], body: false, steps: ['拖把放進脫水籃', '先把拖把扶直', '再慢慢往下壓', '重複 5 次'] },
+  sweepPath: { name: '掃地範圍', kind: 'cam', group: '掃地', zone: true, markers: ['broom'], manualEnd: true, interrupt: true, steps: ['在黃色膠帶框內掃地', '一排一排掃，每排要有重疊', '框內每個地方都要掃到', '掃完停下來，系統會自動結束'] },
+  wash: { name: '好神拖清洗脫水', kind: 'cam', group: '好神拖', markers: ['mopTop', 'mopBottom'], body: false, steps: ['把好神拖水桶放到畫面上的黃色框', '拖把放進脫水籃', '先把拖把扶直，和水桶垂直', '再慢慢往下壓，重複 5 次'] },
   mopHands: { name: '好神拖拖地雙手動作', kind: 'cam', group: '好神拖', markers: ['mopTop', 'mopHead'], steps: ['雙手握住拖把柄', '左右推拉拖地'] },
-  mopPath: { name: '拖地範圍', kind: 'cam', group: '好神拖', zone: true, markers: ['mopHead'], manualEnd: true, interrupt: true, steps: ['從一邊開始拖', '一排一排拖，每排要有重疊', '不要歪來歪去', '拖完請離開檢測區'] },
+  mopPath: { name: '拖地範圍', kind: 'cam', group: '好神拖', zone: true, markers: ['mopHead'], manualEnd: true, interrupt: true, steps: ['在黃色膠帶框內拖地', '拖把貼地，一排一排拖，每排要有重疊', '框內每個地方都要拖到', '拖完停下來，系統會自動結束'] },
 };
-const ORDER = ['pre', 'attB', 'squat', 'lift', 'arms', 'sweepPose', 'sweepTwo', 'debris', 'wash', 'mopHands', 'mopPath', 'post'];
+const ORDER = ['pre', 'attB', 'squat', 'lift', 'arms', 'sweepPose', 'sweepTwo', 'sweepPath', 'wash', 'mopHands', 'mopPath', 'post'];
 const TEST_IDS = Object.keys(TESTS);
 function durOf(id) { return { lift: CFG.liftHoldSec, arms: CFG.armsHoldSec, sweepPose: CFG.sweepPoseSec, sweepTwo: CFG.sweepTwoSec, mopHands: CFG.mopHandsSec }[id]; }
 function stepsFor(id) { const s = [...TESTS[id].steps]; if (id === 'lift') s[2] = `站直，原地站好 ${CFG.liftHoldSec} 秒`; if (id === 'arms') s[2] = `手肘伸直，維持 ${CFG.armsHoldSec} 秒`; return s; }
@@ -398,33 +399,58 @@ async function runAttB(practice) {
 }
 
 // ================= 鏡頭檢測 =================
+// v2：檢測中不顯示受測者影像與骨架，只顯示軌跡模擬、數字與角度；影片仍完整錄下供就服員檢視
+const mapC = $('#map'), mctx = mapC.getContext('2d');
+function setRunView(mode) { // mode: 'feed' | 'map' | 'big'
+  const st = $('#stage'); st.classList.toggle('hidefeed', mode !== 'feed');
+  mapC.style.display = mode === 'map' ? 'block' : 'none';
+  $('#big').style.display = mode === 'big' ? 'flex' : 'none';
+  if (mode !== 'feed') octx.clearRect(0, 0, ov.width, ov.height);
+}
+function bigView(main, sub = '', color = '#fff') { const b = $('#big'); b.innerHTML = `<div style="color:${color}">${esc(main)}</div>${sub ? `<small>${esc(sub)}</small>` : ''}`; }
+function drawMap(pm, cur, label) {
+  const v = $('#view'), w = v.clientWidth, h = v.clientHeight, dpr = devicePixelRatio;
+  if (mapC.width !== Math.round(w * dpr)) { mapC.width = Math.round(w * dpr); mapC.height = Math.round(h * dpr); }
+  const c = mctx, W = mapC.width, H = mapC.height, pad = 24 * dpr, top = 56 * dpr;
+  const s = Math.min((W - 2 * pad) / pm.wCm, (H - top - pad) / pm.hCm), ox = (W - pm.wCm * s) / 2, oy = top + (H - top - pad - pm.hCm * s) / 2;
+  c.fillStyle = '#0d1412'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#1d2a26'; c.fillRect(ox, oy, pm.wCm * s, pm.hCm * s);
+  const cs = pm.cell * s;
+  for (let j = 0; j < pm.gh; j++) for (let i = 0; i < pm.gw; i++) {
+    const n = pm.counts[j * pm.gw + i]; if (!n) continue;
+    c.fillStyle = n >= 3 ? '#1e9e5a' : n === 2 ? '#3fcf7f' : 'rgba(126,214,170,.45)';
+    c.fillRect(ox + i * cs, oy + j * cs, cs + 0.5, cs + 0.5);
+  }
+  c.strokeStyle = '#ffd23f'; c.lineWidth = 3 * dpr; c.strokeRect(ox, oy, pm.wCm * s, pm.hCm * s);
+  if (cur) { c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(ox + cur.x * s, oy + cur.y * s, Math.max(6 * dpr, pm.rad * s * 0.35), 0, 7); c.fill(); }
+  c.fillStyle = '#fff'; c.font = `700 ${20 * dpr}px -apple-system,"PingFang TC",sans-serif`; c.textAlign = 'center';
+  c.fillText(label, W / 2, 36 * dpr);
+}
+function makeCoach() { // 即時語音指導（同一句話間隔不少於 coachGapSec）
+  const last = {};
+  return (key, text) => { const now = performance.now(); if (now - (last[key] || -1e9) < CFG.coachGapSec * 1000) return; last[key] = now; speak(text, friendly() ? 0.9 : 1.05); };
+}
+
 async function runCam(id, practice) {
   const T = TESTS[id], site = S.site;
-  for (const m of T.markers || []) if (!site.colors?.[m]) { toast(`尚未設定「${MARK[m]}」顏色，請到後台場地校正`, 3000); return; }
+  const need = [...(T.markers || []), ...(id === 'wash' ? ['bucket'] : [])];
+  for (const m of need) if (!site.colors?.[m]) { toast(`尚未設定「${MARK[m]}」顏色，請到後台場地校正`, 3000); return; }
   if (T.zone && !site.zone) { toast('尚未設定地面範圍，請到後台場地校正', 3000); return; }
-  Stage.show(T.name + (practice ? '（練習）' : ''));
+  if (id === 'wash' && !site.bucketBox) { toast('尚未設定好神拖水桶位置，請到後台場地校正', 3000); return; }
+  Stage.show(T.name + (practice ? '（練習）' : '')); setRunView('feed');
   Stage.msg('啟動鏡頭…');
   try { await Cam.start(); await Pose.init(Stage.msg); } catch (e) { Stage.msg(''); Stage.hide(); await confirmBox('無法啟動：' + e.message, '確定', '返回'); return intro(id); }
   const W = Cam.W, H = Cam.H, zone = site.zone, zh = zone ? A.zoneH(zone) : null;
-  const frames = [], tracks = {}; (T.markers || []).forEach(m => tracks[m] = []);
-  let phase = 'position', okSince = null, rec = null, t0 = 0, aborted = false, finishing = false, lastLm = null;
-  let tInt = null, intDone = false, spreadS = [], lastSpread = 0, before = null;
+  const frames = [], tracks = {}; need.forEach(m => tracks[m] = []);
+  const tool = { sweepPath: 'broom', mopPath: 'mopHead' }[id];
+  const pm = T.zone ? new A.PassMap(zone.wCm, zone.hCm, id === 'mopPath' ? CFG.mopHeadCm : CFG.broomWidthCm, CFG.revisitSec) : null;
+  const path = [];
+  let phase = id === 'wash' ? 'bucket' : 'position', okSince = null, rec = null, t0 = 0, aborted = false, finishing = false;
+  let tInt = null, intDone = false, lastContactT = 0, prevFloor = null, bucketOkSince = null;
+  const coach = makeCoach();
   const needBody = T.body !== false;
-  const maxSec = { squat: CFG.squatMaxSec, lift: CFG.liftHoldSec + 40, arms: CFG.armsHoldSec + 30, wash: CFG.washMaxSec, debris: CFG.debrisMaxSec, mopPath: CFG.mopPathMaxSec }[id] ?? (durOf(id) || 60);
+  const maxSec = { squat: CFG.squatMaxSec, lift: CFG.liftHoldSec + 40, arms: CFG.armsHoldSec + 30, wash: CFG.washMaxSec, sweepPath: CFG.debrisMaxSec, mopPath: CFG.mopPathMaxSec }[id] ?? (durOf(id) || 60);
   const elapsed = () => (performance.now() - t0) / 1000;
-
-  // 紙屑：先拍「掃前」
-  if (id === 'debris' && !practice) {
-    Stage.msg('請擺好白色紙屑，所有人離開檢測區');
-    Stage.buttons([['紙屑擺好了，拍掃前照', null], ['跳過', () => { aborted = true; }, 'danger']]);
-    Stage.startLoop((now, lm) => { drawOverlay(octx, ov.width, ov.height, lm, { zone }); });
-    await new Promise(res => { $('#hudBot').firstChild.onclick = res; const chk = setInterval(() => { if (aborted) { clearInterval(chk); res(); } }, 200); });
-    if (aborted) return endCam(id, null, true);
-    Stage.msg('拍照中…'); await sleep(600);
-    before = await captureDebris(zh, zone);
-    const okb = await confirmBox(`偵測到紙屑：大 ${before.inside.big} 片、小 ${before.inside.small} 片（框外 ${before.outside.total} 片）。數量正確嗎？`, '正確，開始', '重拍');
-    if (!okb) { Stage.stopLoop(); return runCam(id, practice); }
-  }
 
   const stopBtn = ['停止／跳過', async () => {
     const reason = await choose('停止原因', ['安全疑慮', '身體不適', '受測者拒絕', '設備問題', '重新開始']);
@@ -432,64 +458,112 @@ async function runCam(id, practice) {
     aborted = reason; finishNow();
   }, 'danger'];
   Stage.buttons(T.manualEnd ? [['完成', () => finishNow()], stopBtn] : [stopBtn]);
-  Stage.msg(friendly() ? '請站到腳印上' : '請站到定位，讓全身入鏡');
+  if (phase === 'bucket') { Stage.msg('請把好神拖水桶放到黃色框內'); speak('請把好神拖水桶，放到畫面上的黃色框裡面。', friendly() ? 0.9 : 1); }
+  else Stage.msg(friendly() ? '請站到腳印上' : '請站到定位');
 
   let resolveDone; const done = new Promise(r => resolveDone = r);
   function finishNow() { if (finishing) return; finishing = true; resolveDone(); }
 
   Stage.startLoop((now, lm, wl) => {
-    // 色標
-    let marks = [];
-    if (T.markers?.length) {
+    const marks = [];
+    if (need.length) {
       const g = grabSmall();
-      for (const m of T.markers) { const p = A.trackColor(g.data, g.w, g.h, site.colors[m]); marks.push({ m, p, color: MCOLOR[m] }); if (phase === 'run') tracks[m].push({ t: elapsed(), p }); }
+      for (const m of need) { const p = A.trackColor(g.data, g.w, g.h, site.colors[m]); marks.push({ m, p, color: MCOLOR[m] }); if (phase === 'run') tracks[m].push({ t: elapsed(), p }); }
     }
+    const mk = m => marks.find(x => x.m === m)?.p || null;
     const f = lm ? { lm: lm.map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })), w: wl } : null;
-    lastLm = f;
     const bodyOk = !needBody || (f && A.bodyVisible(f, [11, 12, 23, 24, 25, 26, 27, 28], 0.5));
-    const markOk = !T.markers?.length || id === 'debris' || id === 'mopPath' || marks.every(x => x.p);
-    if (phase === 'position') {
-      drawOverlay(octx, ov.width, ov.height, lm, { zone, marks, ok: bodyOk });
-      if (bodyOk && markOk) { okSince ??= now; Stage.msg('很好，保持不動'); if (now - okSince > 1000) { phase = 'count'; countdown(); } }
-      else { okSince = null; Stage.msg(!bodyOk ? (friendly() ? '請站到腳印上，全身要在畫面裡' : '全身未完整入鏡') : `找不到${(T.markers || []).filter((m, i) => !marks[i]?.p).map(m => MARK[m]).join('、')}`); }
+    if (phase === 'bucket') { // 引導水桶擺放
+      const b = mk('bucket'), box = site.bucketBox;
+      const inBox = b && b.x >= box.x0 && b.x <= box.x1 && b.y >= box.y0 && b.y <= box.y1;
+      drawOverlay(octx, ov.width, ov.height, null, { boxes: [{ ...box, color: inBox ? '#3ee0a8' : '#ffd23f' }], marks: marks.filter(x => x.m === 'bucket') });
+      if (inBox) { bucketOkSince ??= now; Stage.msg('水桶位置正確，請保持'); if (now - bucketOkSince > 1500) { phase = 'position'; speak('水桶位置正確。'); } }
+      else { bucketOkSince = null; Stage.msg(b ? '水桶再移到黃色框裡' : '請把好神拖水桶放到黃色框內'); }
       return;
     }
-    if (phase !== 'run') { drawOverlay(octx, ov.width, ov.height, lm, { zone, marks }); return; }
+    const markOk = !T.markers?.length || T.zone || (T.markers || []).every(m => mk(m));
+    if (phase === 'position') {
+      drawOverlay(octx, ov.width, ov.height, null, { zone, marks, boxes: id === 'wash' ? [{ ...site.bucketBox, color: '#3ee0a8' }] : [] });
+      if (bodyOk && markOk) { okSince ??= now; Stage.msg('很好，保持不動'); if (now - okSince > 1000) { phase = 'count'; countdown(); } }
+      else { okSince = null; Stage.msg(!bodyOk ? (friendly() ? '請站到腳印上，全身要在畫面裡' : '全身未完整入鏡') : `找不到${(T.markers || []).filter(m => !mk(m)).map(m => MARK[m]).join('、')}`); }
+      return;
+    }
+    if (phase !== 'run') return;
     const t = elapsed();
     if (lm) frames.push(A.compactFrame(t, lm, wl));
-    let path = null;
-    if (id === 'mopPath') path = tracks.mopHead.slice(-60).filter(q => q.p).map(q => ({ x: q.p.x, y: q.p.y1 }));
-    drawOverlay(octx, ov.width, ov.height, lm, { zone, marks, path });
-    // 干擾
-    if (T.interrupt && !practice && !intDone && t >= tInt) { intDone = true; if (Math.random() < 0.5) ring(); else speak(`${S.person.name}～`, 1); }
-    // 紙屑分布（每秒）
-    if (id === 'debris' && !practice && t - lastSpread >= 1) { lastSpread = t; const g = grabGray(); const c = A.countDebris(A.warpGray(g.g, g.w, g.h, zh.toImg, zone.wCm, zone.hCm, CFG.debrisMarginCm), zone.wCm, zone.hCm, CFG); spreadS.push({ t, s: A.spread(c.list.inside), n: c.inside.total }); }
-    live(id, t, frames, tracks, W, H);
+    // 地面軌跡（掃把頭／拖把頭接觸地面）
+    if (pm) {
+      const p = mk(tool); let cur = null;
+      if (p) {
+        const q = A.applyH(zh.toFloor, { x: p.x, y: p.y1 });
+        const inside = q.x >= -5 && q.y >= -5 && q.x <= zone.wCm + 5 && q.y <= zone.hCm + 5;
+        const fast = prevFloor && t > prevFloor.t && Math.hypot(q.x - prevFloor.x, q.y - prevFloor.y) / (t - prevFloor.t) > 400;
+        if (inside && !fast) { path.push({ t, x: q.x, y: q.y }); pm.add(t, q.x, q.y); lastContactT = t; prevFloor = { t, x: q.x, y: q.y }; cur = q; }
+      }
+      const st = pm.stats();
+      drawMap(pm, cur, `覆蓋 ${Math.round(st.coverage * 100)}%　重複 ${Math.round(st.repeat * 100)}%　${Math.floor(t)} 秒`);
+      // 自動結束：開始作業後停止超過 idleEndSec 秒
+      if (path.length > 30 && t > 15 && t - lastContactT > CFG.idleEndSec) { speak('偵測到已停止作業，自動結束'); finishNow(); }
+    }
+    if (T.interrupt && !practice && !intDone && t >= tInt) { intDone = true; if (Math.random() < 0.5) ring(); else speak(`${S.person.name === '一般受測者' ? '你好' : S.person.name}～`, 1); }
+    live(t, marks);
     if (t >= maxSec) finishNow();
   });
 
   async function countdown() {
-    Stage.msg('');
-    for (let c = 3; c > 0; c--) { $('#count').textContent = c; beep(660); if (friendly()) speak(String(c), 1.2); await sleep(900); if (finishing) break; }
-    $('#count').textContent = ''; beep(1100, 0.3);
+    Stage.msg(''); setRunView(pm ? 'map' : 'big'); bigView('準備');
+    for (let c = 3; c > 0; c--) { bigView(String(c)); beep(660); if (friendly()) speak(String(c), 1.2); await sleep(900); if (finishing) break; }
+    beep(1100, 0.3);
     if (finishing) return;
     rec = new Rec(Cam.stream); rec.start(); t0 = rec.t0; phase = 'run';
     tInt = CFG.interruptMinSec + Math.random() * (CFG.interruptMaxSec - CFG.interruptMinSec);
-    Stage.msg(friendly() ? '開始！' : '開始'); setTimeout(() => { if (phase === 'run') Stage.msg(''); }, 1200);
-    if (friendly()) speak('開始', 1);
+    bigView('開始');
+    if (id === 'wash') speak('把拖把放進脫水籃，先扶直，再慢慢往下壓。', friendly() ? 0.85 : 1);
+    else if (friendly()) speak('開始', 1);
   }
 
-  // 即時進度
-  let liveN = 0, liveState = {}, liveDone = false;
-  function live(id, t, frames, tracks, W, H) {
+  // 即時進度與語音指導
+  let liveN = 0, liveDone = false, seenEv = 0, seenWash = 0;
+  function live(t, marks) {
     if (liveDone || ++liveN % 5) return;
     const F = frames.map(A.expandFrame);
-    if (id === 'squat') { const r = A.analyzeSquat(F, W, H, CFG); Stage.info(`完成 ${r.raw.valid} / ${CFG.squatTarget} 次`); if (r.raw.valid > (liveState.n || 0)) { beep(990); if (friendly()) speak(String(r.raw.valid), 1.2); liveState.n = r.raw.valid; } if (r.raw.valid >= CFG.squatTarget) { liveDone = true; setTimeout(finishNow, 1500); } }
-    else if (id === 'lift') { const r = A.analyzeLift(F, W, H, CFG); if (r.raw.holdT0 == null) Stage.info('請蹲下，雙手提起袋子站直'); else { const left = CFG.liftHoldSec - (t - r.raw.holdT0); Stage.info(`站好 剩 ${Math.max(0, Math.ceil(left))} 秒`); if (r.raw.dropT != null || left <= 0) { if (left <= 0) { beep(1100, 0.4); speak('時間到，請蹲下慢慢放下'); } setTimeout(finishNow, 2500); liveDone = true; } } }
-    else if (id === 'arms') { const r = A.analyzeArms(F, W, H, CFG); if (r.raw.t0 == null) Stage.info('雙手舉高、手臂貼緊耳朵'); else { const left = CFG.armsHoldSec - (t - r.raw.t0); Stage.info(`維持 剩 ${Math.max(0, Math.ceil(left))} 秒`); if (left <= 0) { beep(1100, 0.4); speak('時間到，可以放下'); liveDone = true; setTimeout(finishNow, 1200); } } }
-    else if (id === 'wash') { const r = A.analyzeWash(F, W, H, tracks.mopTop, tracks.mopBottom, CFG); const n = r.metrics['下壓次數'] || 0; Stage.info(`下壓 ${n} / 5 次`); if (n >= 5) { liveDone = true; setTimeout(finishNow, 1500); } }
-    else if (durOf(id)) { const left = durOf(id) - t; Stage.info(`剩 ${Math.max(0, Math.ceil(left))} 秒`); if (left <= 0) { liveDone = true; beep(1100, 0.4); finishNow(); } }
-    else Stage.info(`${Math.floor(t)} 秒`);
+    if (id === 'squat') {
+      const r = A.analyzeSquat(F, W, H, CFG); bigView(`${r.raw.valid} / ${CFG.squatTarget}`, '完整蹲下次數');
+      const ev = r.events.filter(e => e.type === 'half' || e.type === 'bend');
+      if (ev.length > seenEv) { const e = ev[ev.length - 1]; coach('squat', e.type === 'bend' ? '膝蓋要彎，蹲下去，不要只彎腰' : '要蹲到底'); seenEv = ev.length; }
+      if (r.raw.valid > (live.n || 0)) { beep(990); if (friendly()) speak(String(r.raw.valid), 1.2); live.n = r.raw.valid; }
+      if (r.raw.valid >= CFG.squatTarget) { liveDone = true; setTimeout(finishNow, 1500); }
+    } else if (id === 'lift') {
+      const r = A.analyzeLift(F, W, H, CFG);
+      if (r.metrics['提起姿勢'] === '彎腰提起' && !live.stoop) { live.stoop = true; coach('lift', '下次要蹲下來提，保護腰部'); }
+      if (r.raw.holdT0 == null) bigView('提起袋子', '蹲下，雙手提起後站直');
+      else { const left = CFG.liftHoldSec - (t - r.raw.holdT0); bigView(`${Math.max(0, Math.ceil(left))}`, '站好不要動（秒）'); if (r.raw.dropT != null || left <= 0) { if (left <= 0) { beep(1100, 0.4); speak('時間到，請蹲下慢慢放下'); } liveDone = true; setTimeout(finishNow, 2500); } }
+    } else if (id === 'arms') {
+      const r = A.analyzeArms(F, W, H, CFG);
+      const warns = r.events.filter(e => e.type === 'warn').length; if (warns > seenEv) { coach('arms', '手再舉高，貼緊耳朵'); seenEv = warns; }
+      if (r.raw.t0 == null) bigView('舉高雙手', '手臂貼緊耳朵');
+      else { const left = CFG.armsHoldSec - (t - r.raw.t0); const ok = F.length && A.armsCorrect(F[F.length - 1], CFG); bigView(`${Math.max(0, Math.ceil(left))}`, ok ? '姿勢正確，維持住（秒）' : '手再舉高、貼緊耳朵', ok ? '#3ee0a8' : '#ffb347'); if (left <= 0) { beep(1100, 0.4); speak('時間到，可以放下'); liveDone = true; setTimeout(finishNow, 1200); } }
+    } else if (id === 'wash') {
+      const top = marks.find(x => x.m === 'mopTop')?.p, bot = marks.find(x => x.m === 'mopBottom')?.p;
+      const ang = A.toolAngle(top, bot, W, H);
+      const r = A.analyzeWash(F, W, H, tracks.mopTop, tracks.mopBottom, CFG); const n = r.metrics['下壓次數'] || 0;
+      const ok = Number.isFinite(ang) && ang <= CFG.washVerticalDeg;
+      bigView(Number.isFinite(ang) ? `${Math.round(ang)}°` : '—', `${ok ? '垂直 ✓' : '拖把要扶直'}　下壓 ${n} / 5 次`, ok ? '#3ee0a8' : '#ff8a65');
+      const pr = r.raw.presses || [];
+      if (pr.length > seenWash) { const p = pr[pr.length - 1]; coach('wash', p.vertical ? (p.speed === '過快' ? '很好，下壓再慢一點' : '很好') : '拖把要扶直，再往下壓'); seenWash = pr.length; }
+      else if (Number.isFinite(ang) && ang > CFG.washVerticalDeg + 8) coach('washTilt', '拖把歪了，請扶直');
+      if (n >= 5) { liveDone = true; speak('清洗完成'); setTimeout(finishNow, 1500); }
+    } else if (id === 'sweepPose') {
+      const left = durOf(id) - t; bigView(`${Math.max(0, Math.ceil(left))}`, '秒');
+      const r = A.analyzeSweepPose(F.slice(-30), W, H, tracks.dustpan.slice(-30), CFG);
+      if (F.length > 30 && Number.isFinite(r.raw.nearR) && r.raw.nearR < 0.5) coach('dust', '畚箕要貼地');
+      if (left <= 0) { liveDone = true; beep(1100, 0.4); finishNow(); }
+    } else if (id === 'mopHands') {
+      const left = durOf(id) - t; bigView(`${Math.max(0, Math.ceil(left))}`, '秒');
+      const r = A.analyzeMopHands(F.slice(-30), W, H, tracks.mopTop.slice(-30), tracks.mopHead.slice(-30), CFG);
+      if (F.length > 30 && Number.isFinite(r.raw.twoR) && r.raw.twoR < 0.5) coach('hands', '雙手握住拖把');
+      if (left <= 0) { liveDone = true; beep(1100, 0.4); finishNow(); }
+    } else if (durOf(id)) { const left = durOf(id) - t; bigView(`${Math.max(0, Math.ceil(left))}`, '秒'); if (left <= 0) { liveDone = true; beep(1100, 0.4); finishNow(); } }
   }
 
   await done;
@@ -498,17 +572,8 @@ async function runCam(id, practice) {
   if (aborted === '重新開始') { Stage.stopLoop(); return runCam(id, practice); }
   if (practice) { Stage.stopLoop(); Stage.hide(); await speak('練習完成'); return intro(id); }
   if (aborted) return endCam(id, { reason: aborted, clip, frames, tracks, duration, W, H }, true);
-
-  // 掃後照片
-  let after = null;
-  if (id === 'debris' || id === 'mopPath') {
-    Stage.buttons([]); Stage.msg('請離開檢測區'); speak('做完了，請離開檢測區');
-    for (let k = 0; k < 40; k++) { await sleep(150); if (!lastLm || !A.bodyVisible(lastLm, [23, 24], 0.5) || outsideZone(lastLm, zone)) break; }
-    await sleep(1500);
-    if (id === 'debris') after = await captureDebris(zh, zone);
-  }
   Stage.stopLoop();
-  Stage.msg('分析中…'); await sleep(50);
+  bigView('分析中…'); setRunView('big'); await sleep(50);
   const F = frames.map(A.expandFrame);
   let r, attA = null;
   try {
@@ -517,21 +582,14 @@ async function runCam(id, practice) {
     else if (id === 'arms') r = A.analyzeArms(F, W, H, CFG);
     else if (id === 'sweepPose') r = A.analyzeSweepPose(F, W, H, tracks.dustpan, CFG);
     else if (id === 'sweepTwo') r = A.analyzeSweepTwo(F, W, H, tracks.broom, CFG);
-    else if (id === 'debris') r = A.analyzeDebris(before, after, spreadS, CFG);
+    else if (id === 'sweepPath') r = A.analyzeCoverage(A.contactPath(tracks.broom, zh.toFloor, zone), zone, CFG, 'sweep');
     else if (id === 'wash') r = A.analyzeWash(F, W, H, tracks.mopTop, tracks.mopBottom, CFG);
     else if (id === 'mopHands') r = A.analyzeMopHands(F, W, H, tracks.mopTop, tracks.mopHead, CFG);
-    else if (id === 'mopPath') { const path = tracks.mopHead.filter(q => q.p).map(q => { const p = A.applyH(zh.toFloor, { x: q.p.x, y: q.p.y1 }); return { t: q.t, x: p.x, y: p.y }; }); r = A.analyzeMopPath(path, zone, CFG); }
+    else if (id === 'mopPath') r = A.analyzeCoverage(A.contactPath(tracks.mopHead, zh.toFloor, zone), zone, CFG, 'mop');
     if (T.interrupt && tInt != null && intDone) attA = A.analyzeAttA(F, W, H, tInt, CFG);
   } catch (e) { console.error(e); r = { level: null, notes: ['分析發生錯誤：' + e.message + '（影片已保存，請就服員看影片判斷）'], events: [], metrics: {} }; }
-  await endCam(id, { r, attA, clip, frames, tracks, duration, W, H, before, after, spreadS, tInt: intDone ? tInt : null }, false);
+  await endCam(id, { r, attA, clip, frames, tracks, duration, W, H, tInt: intDone ? tInt : null }, false);
 }
-async function captureDebris(zh, zone) {
-  const shots = [];
-  for (let i = 0; i < 5; i++) { const g = grabGray(); shots.push(A.countDebris(A.warpGray(g.g, g.w, g.h, zh.toImg, zone.wCm, zone.hCm, CFG.debrisMarginCm), zone.wCm, zone.hCm, CFG)); await sleep(200); }
-  shots.sort((x, y) => x.inside.total - y.inside.total);
-  return shots[2];
-}
-function outsideZone(f, zone) { if (!zone) return true; const zh = A.zoneH(zone); const ys = [f.lm[A.IDX.lAn], f.lm[A.IDX.rAn]].map(p => A.applyH(zh.toFloor, p)); return ys.every(p => p.x < -10 || p.y < -10 || p.x > zone.wCm + 10 || p.y > zone.hCm + 10); }
 
 async function endCam(id, d, skipped) {
   Stage.stopLoop();
@@ -542,12 +600,12 @@ async function endCam(id, d, skipped) {
     if (d.clip && d.clip.size) { await DB.put('blobs', d.clip, `clip:${sid}:${id}`); item.clip = true; item.mime = d.clip.type; }
     await DB.put('blobs', { frames: d.frames, tracks: d.tracks, spread: d.spreadS || null, before: d.before?.list || null, after: d.after?.list || null }, `data:${sid}:${id}`);
     if (skipped) item.reason = d.reason;
-    if (d.r) { item.aiLevel = d.r.level; item.metrics = d.r.metrics; item.notes = d.r.notes; item.events = d.r.events; if (d.r.raw?.cov) item.cover = { cov: d.r.raw.cov, gw: d.r.raw.gw, gh: d.r.raw.gh }; }
+    if (d.r) { item.aiLevel = d.r.level; item.metrics = d.r.metrics; item.notes = d.r.notes; item.events = d.r.events; if (d.r.raw?.counts) item.cover = { counts: d.r.raw.counts, gw: d.r.raw.gw, gh: d.r.raw.gh }; }
     if (d.attA) { item.attA = { aiLevel: d.attA.level, metrics: d.attA.metrics, notes: d.attA.notes, events: d.attA.events }; item.tInt = d.tInt; }
   }
   S.sess.items[id] = item;
   if (d?.attA) {
-    const parts = [['debris', '掃紙屑'], ['mopPath', '拖地']].filter(([k]) => S.sess.items[k]?.attA).map(([k, nm]) => ({ nm, ...S.sess.items[k].attA }));
+    const parts = [['sweepPath', '掃地'], ['mopPath', '拖地']].filter(([k]) => S.sess.items[k]?.attA).map(([k, nm]) => ({ nm, ...S.sess.items[k].attA }));
     const metrics = {}; for (const p of parts) for (const [k, v] of Object.entries(p.metrics)) metrics[`${p.nm}：${k}`] = v;
     S.sess.items.attA = { status: 'done', at: Date.now(), aiLevel: Math.max(...parts.map(p => p.aiLevel ?? 1)), metrics, notes: parts.flatMap(p => p.notes.map(n => `${p.nm}：${n}`)), events: [] };
   }
@@ -628,7 +686,7 @@ async function itemCard(s, id) {
   const clip = it.clip ? await DB.get('blobs', `clip:${s.id}:${id}`) : null;
   const evs = [...(it.events || []), ...(it.attA?.events || [])].sort((a, b) => a.t - b.t);
   el.innerHTML = `<div class="top"><h3 style="margin:0">${esc(nm)}</h3>${it.status === 'done' ? LV(it.aiLevel) : `<span class="lv lvx">${esc(it.reason || '跳過')}</span>`}</div>
-    ${clip ? `<div style="position:relative"><video class="demo" playsinline controls preload="metadata"></video><canvas style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas></div><label class="mute"><input type="checkbox" class="skel" style="width:auto" checked> 顯示骨架</label>` : ''}
+    ${clip ? `<div style="position:relative"><video class="demo" playsinline controls preload="metadata"></video><canvas style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas></div><label class="mute"><input type="checkbox" class="skel" style="width:auto"> 顯示骨架（就服員檢視用）</label>` : ''}
     ${it.notes?.length ? `<p>${it.notes.map(n => '・' + esc(n)).join('<br>')}</p>` : ''}
     ${it.metrics ? `<table>${Object.entries(it.metrics).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v ?? '—')}</td></tr>`).join('')}</table>` : ''}
     ${it.attA ? `<p class="mute">作業中干擾：${Object.entries(it.attA.metrics).map(([k, v]) => `${esc(k)} ${esc(v)}`).join('、')}</p>` : ''}
@@ -668,8 +726,9 @@ function drawOverlayRaw(ctx, cw, ch, lm) {
   for (const [a, b] of BONES) { if (!lm[a] || !lm[b]) continue; ctx.beginPath(); ctx.moveTo(lm[a].x * cw, lm[a].y * ch); ctx.lineTo(lm[b].x * cw, lm[b].y * ch); ctx.stroke(); }
 }
 function coverSvg(c) {
-  const cells = []; for (let j = 0; j < c.gh; j++) for (let i = 0; i < c.gw; i++) if (!c.cov[j * c.gw + i]) cells.push(`<rect x="${i}" y="${j}" width="1" height="1" fill="#c4462f"/>`);
-  return `<h3>拖地覆蓋圖（紅色＝漏拖）</h3><svg viewBox="0 0 ${c.gw} ${c.gh}" style="width:100%;background:#d8efe6;border-radius:8px">${cells.join('')}</svg>`;
+  const v = c.counts || c.cov, cells = [];
+  for (let j = 0; j < c.gh; j++) for (let i = 0; i < c.gw; i++) { const n = v[j * c.gw + i]; cells.push(`<rect x="${i}" y="${j}" width="1.02" height="1.02" fill="${!n ? '#c4462f' : n === 1 ? '#a8dcc0' : n === 2 ? '#3fcf7f' : '#1e9e5a'}"/>`); }
+  return `<h3>軌跡圖</h3><svg viewBox="0 0 ${c.gw} ${c.gh}" style="width:100%;border-radius:8px">${cells.join('')}</svg><p class="mute">紅＝沒經過　淺綠＝1 次　綠＝2 次　深綠＝3 次以上</p>`;
 }
 
 async function exportReport(s) {
@@ -757,8 +816,8 @@ async function personEdit(p) {
 }
 
 const LABELS = {
-  liftHoldSec: '提重站立秒數', armsHoldSec: '手臂貼耳維持秒數', squatTarget: '蹲起目標次數', sweepPoseSec: '掃把＋畚箕姿勢秒數', sweepTwoSec: '雙手掃把秒數', mopHandsSec: '拖地雙手動作秒數', washMaxSec: '清洗脫水最長秒數', squatMaxSec: '蹲起最長秒數', debrisMaxSec: '掃紙屑最長秒數', mopPathMaxSec: '拖地範圍最長秒數', attBSec: '專注小測驗秒數', attBIntervalGeneral: '專注測驗出圖間隔(一般版,秒)', attBIntervalFriendly: '專注測驗出圖間隔(友善版,秒)', interruptMinSec: '干擾最早出現(秒)', interruptMaxSec: '干擾最晚出現(秒)',
-  washBandCm: '拖把柄兩色標距離(公分)', mopHeadCm: '拖把頭直徑(公分)', mopSpacingGoodCm: '合格排距上限(公分)', debrisThresh: '紙屑亮度門檻(0-255)', debrisBigAreaCm2: '大紙片面積下限(平方公分)', debrisEdgeCm: '邊角區寬度(公分)',
+  liftHoldSec: '提重站立秒數', armsHoldSec: '手臂貼耳維持秒數', squatTarget: '蹲起目標次數', sweepPoseSec: '掃把＋畚箕姿勢秒數', sweepTwoSec: '雙手掃把秒數', mopHandsSec: '拖地雙手動作秒數', washMaxSec: '清洗脫水最長秒數', squatMaxSec: '蹲起最長秒數', debrisMaxSec: '掃地範圍最長秒數', mopPathMaxSec: '拖地範圍最長秒數', attBSec: '專注小測驗秒數', attBIntervalGeneral: '專注測驗出圖間隔(一般版,秒)', attBIntervalFriendly: '專注測驗出圖間隔(友善版,秒)', interruptMinSec: '干擾最早出現(秒)', interruptMaxSec: '干擾最晚出現(秒)',
+  washBandCm: '拖把柄兩色標距離(公分)', washVerticalDeg: '好神拖垂直容許角度(度)', mopHeadCm: '好神拖拖把寬度(公分)', broomWidthCm: '掃把頭寬度(公分)', repeatGood: '重複率「很棒」門檻(0~1)', repeatPoor: '重複率「需要支持」門檻(0~1)', coverGood: '覆蓋率「很棒」門檻(0~1)', idleEndSec: '停止作業後自動結束(秒)', coachGapSec: '語音指導最短間隔(秒)',
 };
 async function settingsView() {
   const keys = Object.keys(A.DEFAULTS);
@@ -786,6 +845,7 @@ async function calibrate(site) {
     Stage.msg(mode === 'view' ? '請先關閉「人物置中」（控制中心）。檢查全身入鏡、光線、地面範圍與色標框' : '');
     Stage.buttons([
       ['設定地面四角', () => startCorners()],
+      ['設定水桶位置', () => { mode = 'bucket'; Stage.msg('把好神拖水桶放在要擺的位置，點一下水桶中央'); }],
       ['色標取樣', async () => { const k = await choose('要取樣哪一個？請先把物品放在畫面中', Object.entries(MARK).map(([k, v]) => v)); if (!k) return; colorKey = Object.keys(MARK).find(x => MARK[x] === k); mode = 'color'; Stage.msg(`點一下畫面上的「${k}」`); }],
       ['儲存', async () => { const sites = await getSites(); const i = sites.findIndex(x => x.id === site.id); if (i >= 0) sites[i] = site; else sites.push(site); await setKv('sites', sites); await setKv('siteId', site.id); Stage.hide(); unTap?.(); toast('場地已儲存'); admin(); }],
       ['取消', () => { Stage.hide(); unTap?.(); admin(); }, 'danger'],
@@ -802,6 +862,8 @@ async function calibrate(site) {
       taps.push(p);
       if (taps.length < 4) Stage.msg(`點第 ${taps.length + 1} 個角：${['左上', '右上', '右下', '左下'][taps.length]}`);
       else { site.zone = { corners: taps.slice(), wCm: sizes.w, hCm: sizes.h }; taps = []; mode = 'view'; Stage.msg('地面範圍已設定'); }
+    } else if (mode === 'bucket') {
+      site.bucketBox = { x0: Math.max(0, p.x - 0.09), x1: Math.min(1, p.x + 0.09), y0: Math.max(0, p.y - 0.11), y1: Math.min(1, p.y + 0.11) }; mode = 'view'; Stage.msg('水桶位置已設定（請記得替「好神拖水桶」取色）');
     } else if (mode === 'color') {
       const g = grabSmall(); const c = A.sampleColor(g.data, g.w, g.h, Math.round(p.x * g.w), Math.round(p.y * g.h), 3);
       if (c.s < 0.25) { Stage.msg('這個位置顏色太淡，請用鮮豔色標再試一次'); return; }
@@ -814,7 +876,7 @@ async function calibrate(site) {
     const marks = Object.entries(site.colors).map(([k, c]) => ({ p: A.trackColor(g.data, g.w, g.h, c), color: MCOLOR[k] }));
     const f = lm ? { lm: lm.map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) } : null;
     const ok = f && A.bodyVisible(f);
-    drawOverlay(octx, ov.width, ov.height, lm, { zone: site.zone, taps, marks, ok });
+    drawOverlay(octx, ov.width, ov.height, lm, { zone: site.zone, taps, marks, ok, boxes: site.bucketBox ? [site.bucketBox] : [] });
     Stage.info(lm ? (ok ? '全身入鏡 ✓' : '全身未完整入鏡') : '未偵測到人');
   });
 }
